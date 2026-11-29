@@ -102,10 +102,30 @@ jobs:
             echo 'Promote this digest in the owning Ops release file to deploy it.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload the standard release receipt
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - name: Set up ORAS for release receipts
+        uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1.2.4
         with:
-          name: release-receipt-publish-container-${{ github.sha }}
-          path: ${{ runner.temp }}/release-receipt/release-receipt.json
-          if-no-files-found: error
-          retention-days: 30
+          version: 1.3.0
+
+      - name: Publish the release receipt to GHCR
+        env:
+          RECEIPT_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          auth=$(mktemp -d "$RUNNER_TEMP/sw-receipt-auth-XXXXXXXX")
+          trap 'rm -rf -- "$auth"' EXIT
+          printf '%s' "$RECEIPT_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin --registry-config "$auth/config.json"
+          cd "$RUNNER_TEMP/release-receipt"
+          revision=$(jq -er '.revision | select(test("^[0-9a-f]{40}$"))' release-receipt.json)
+          stem=$(jq -er '.publisher | select(test("^[A-Za-z0-9_.-]+\\.yml$")) | sub("\\.yml$"; "")' release-receipt.json)
+          target="ghcr.io/${GITHUB_REPOSITORY,,}-release-receipts:$stem-$revision-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          files=()
+          for file in release-receipt.json; do
+            test -s "$file"
+            files+=("$file:application/json")
+          done
+          oras push --registry-config "$auth/config.json" \
+            --artifact-type application/vnd.sportwizzard.release-receipt.v1 \
+            --annotation "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            "$target" "${files[@]}"
