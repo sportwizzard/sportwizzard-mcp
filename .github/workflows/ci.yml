@@ -91,6 +91,9 @@ jobs:
           npm ci --ignore-scripts
           npm run build
 
+      - name: Lint (eslint and knip)
+        run: npm run lint
+
       - name: Pack, install in a disposable consumer and run the mock stdio smoke
         shell: bash
         run: |

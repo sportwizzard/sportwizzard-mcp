@@ -309,7 +309,7 @@ export const TOOLS: ToolDef[] = [
  * never into the context window. Post-billing this same shape will carry a
  * short-lived presigned URL instead of the public CDN URL.
  */
-export const REMOTE_SNAPSHOT_TOOL: ToolDef = {
+const REMOTE_SNAPSHOT_TOOL: ToolDef = {
   name: "download_snapshot",
   description:
     "Get the full live odds board as a direct CDN download_url with the current etag and a ready-to-run save_command for the save_path you provide. Run the command in your own shell; the file downloads straight from the CDN, not through this server. Pass include_history=true for the variant with each selection's selectionPrice populated (line movement: each row {observedAt, lastObservedAt, priceAmerican, priceDecimal, dfsMultiplier, suspended (only when true), liquidityTier (exchanges)}, oldest first, one row per run of an unchanged price; selectionPrice is null without it). Re-check cheaply by passing the previous etag: if the board hasn't changed you get not_modified and skip the download (each variant has its own etag).",

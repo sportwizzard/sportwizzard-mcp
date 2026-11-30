@@ -26,11 +26,17 @@ function jsonSchemaType(t: ToolParam["type"]): string {
   return t === "integer" ? "integer" : t; // string | number | integer | boolean
 }
 
+interface SchemaProperty {
+  type: string;
+  description: string;
+  enum?: string[];
+}
+
 function inputSchema(def: ToolDef) {
-  const properties: Record<string, any> = {};
+  const properties: Record<string, SchemaProperty> = {};
   const required: string[] = [];
   for (const p of def.pathParams ?? []) {
-    const s: any = { type: jsonSchemaType(p.type), description: p.description };
+    const s: SchemaProperty = { type: jsonSchemaType(p.type), description: p.description };
     if (p.enum) s.enum = p.enum;
     properties[p.name] = s;
     required.push(p.name);
@@ -40,7 +46,7 @@ function inputSchema(def: ToolDef) {
     if (p.name === "save_path") required.push(p.name); // only save_path is mandatory
   }
   for (const p of def.queryParams ?? []) {
-    const s: any = { type: jsonSchemaType(p.type), description: p.description };
+    const s: SchemaProperty = { type: jsonSchemaType(p.type), description: p.description };
     if (p.enum) s.enum = p.enum;
     properties[p.name] = s;
     if (p.required) required.push(p.name);
@@ -53,13 +59,12 @@ function inputSchema(def: ToolDef) {
   };
 }
 
-function okResult(body: any) {
+function okResult(body: unknown) {
   // Surface pagination explicitly so the agent knows when/how to page.
-  const hint =
-    body && typeof body === "object" && body.nextCursor
-      ? { _paging: `More rows available. Call again with cursor="${body.nextCursor}".` }
-      : undefined;
-  const payload = hint ? { ...body, ...hint } : body;
+  const nextCursor = body && typeof body === "object" ? (body as { nextCursor?: unknown }).nextCursor : undefined;
+  const payload = nextCursor
+    ? { ...(body as object), _paging: `More rows available. Call again with cursor="${nextCursor}".` }
+    : body;
   return {
     content: [{ type: "text" as const, text: JSON.stringify(payload, null, 2) }],
   };
