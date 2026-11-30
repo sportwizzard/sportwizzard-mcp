@@ -4,7 +4,7 @@
 // Mock mode has no API key, so events, odds, edges and arbitrage use the
 // signed-out shape: participant names and sides, no competitorId/playerId.
 
-export const MOCK: Record<string, any> = {
+const MOCK: Record<string, unknown> = {
   status: {
     success: true,
     data: [{ available: true }],
@@ -355,7 +355,7 @@ export const MOCK: Record<string, any> = {
   },
 };
 
-export function mockFor(mockKey: string): any {
+export function mockFor(mockKey: string): unknown {
   return (
     MOCK[mockKey] ?? {
       success: true,

@@ -4,6 +4,7 @@
 
 export const DEFAULT_BASE_URL = "https://api.sportwizzard.com";
 import { readFileSync } from "node:fs";
+import type { ReadableStream as WebReadableStream } from "node:stream/web";
 const _v = (() => { try { return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version || "0.0.0"; } catch { return "0.0.0"; } })();
 export const USER_AGENT = `sportwizzard-mcp/${_v}`;
 
@@ -49,11 +50,15 @@ export class SportWizzardError extends Error {
  * Perform a GET against a v1 endpoint and return the parsed JSON body.
  * Query params with null/undefined/empty values are dropped.
  */
+export function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
 export async function apiGet(
   cfg: ClientConfig,
   path: string,
   query: Record<string, unknown> = {}
-): Promise<any> {
+): Promise<Record<string, unknown>> {
   const url = new URL(cfg.baseUrl + path);
   for (const [k, v] of Object.entries(query)) {
     if (v === undefined || v === null || v === "") continue;
@@ -71,8 +76,8 @@ export async function apiGet(
   let res: Response;
   try {
     res = await fetch(url, { headers });
-  } catch (e: any) {
-    throw new SportWizzardError(`Network error calling ${path}: ${e?.message ?? e}`);
+  } catch (e) {
+    throw new SportWizzardError(`Network error calling ${path}: ${errorMessage(e)}`);
   }
 
   const text = await res.text();
@@ -130,7 +135,7 @@ export async function downloadSnapshot(
   savePath: string,
   etag?: string,
   includeHistory?: boolean
-): Promise<any> {
+): Promise<Record<string, unknown>> {
   const { createWriteStream } = await import("node:fs");
   const { mkdir, stat } = await import("node:fs/promises");
   const { dirname } = await import("node:path");
@@ -166,8 +171,8 @@ export async function downloadSnapshot(
       // Paid history is a short-lived private link. Fetch it without the key.
       res = await fetch(location, { headers: { "User-Agent": USER_AGENT } });
     }
-  } catch (e: any) {
-    throw new SportWizzardError(`Network error downloading snapshot: ${e?.message ?? e}`);
+  } catch (e) {
+    throw new SportWizzardError(`Network error downloading snapshot: ${errorMessage(e)}`);
   }
   if (res.status === 304) {
     return { success: true, not_modified: true, etag, note: "Board unchanged since this etag — nothing downloaded." };
@@ -179,7 +184,7 @@ export async function downloadSnapshot(
     throw new SportWizzardError(`SportWizzard API ${res.status} on /api/v1/snapshot`, res.status);
   }
 
-  const src = Readable.fromWeb(res.body as any);
+  const src = Readable.fromWeb(res.body as WebReadableStream);
   const out = createWriteStream(savePath);
   await (gzipOut ? pipeline(src, createGzip(), out) : pipeline(src, out));
 

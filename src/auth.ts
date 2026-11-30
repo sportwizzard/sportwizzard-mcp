@@ -11,7 +11,7 @@
 // it's missing or invalid. This will need no changes once billing enforcement
 // tightens the REST side further — we're already doing real verification.
 
-import { DEFAULT_BASE_URL, USER_AGENT } from "./client.js";
+import { DEFAULT_BASE_URL, USER_AGENT, errorMessage } from "./client.js";
 
 const AUTH_CACHE_TTL_MS = Number(process.env.AUTH_CACHE_TTL_MS ?? 180_000); // 3 min
 const RATE_LIMIT_PER_MIN = Number(process.env.RATE_LIMIT_PER_MIN ?? 60);
@@ -24,7 +24,7 @@ interface CacheEntry {
 const validationCache = new Map<string, CacheEntry>();
 const rateLimitWindows = new Map<string, { count: number; windowStart: number }>();
 
-export interface AuthResult {
+interface AuthResult {
   ok: boolean;
   status: number; // HTTP status to return on failure
   message: string;
@@ -61,7 +61,7 @@ export async function validateApiKey(token: string, baseUrl: string): Promise<Au
     if (res.status === 401 || res.status === 403) {
       valid = false;
     } else if (res.ok) {
-      const body: any = await res.json().catch(() => null);
+      const body: AuthBody | null = await res.json().catch(() => null);
       const row = Array.isArray(body?.data) ? body.data[0] : body?.data;
       valid = row?.authenticated === true;
     } else {
@@ -69,8 +69,8 @@ export async function validateApiKey(token: string, baseUrl: string): Promise<Au
       // but don't cache it either so we re-check promptly.
       return { ok: false, status: 502, message: `Could not verify API key (upstream ${res.status}).` };
     }
-  } catch (e: any) {
-    return { ok: false, status: 502, message: `Could not verify API key: ${e?.message ?? e}` };
+  } catch (e) {
+    return { ok: false, status: 502, message: `Could not verify API key: ${errorMessage(e)}` };
   }
 
   validationCache.set(token, { valid, expiresAt: now + AUTH_CACHE_TTL_MS });
@@ -80,6 +80,13 @@ export async function validateApiKey(token: string, baseUrl: string): Promise<Au
 }
 
 /** Simple fixed-window per-key rate limit — a backstop, not the primary limiter (SB's Bucket4j is). */
+interface AuthBody {
+  data?: AuthRow | AuthRow[];
+}
+interface AuthRow {
+  authenticated?: boolean;
+}
+
 export function checkRateLimit(token: string): AuthResult {
   const now = Date.now();
   const entry = rateLimitWindows.get(token);

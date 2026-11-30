@@ -146,6 +146,7 @@ pack-and-smoke plus a no-push container build):
 
 ```bash
 npm ci --ignore-scripts && npm run build
+npm run lint   # eslint (typescript-eslint recommended) + knip --production for unused files, exports and dependencies
 release_dir="$(mktemp -d)"
 npm pack --ignore-scripts --pack-destination "$release_dir"
 npm install --prefix "$release_dir/consumer" --omit=dev --ignore-scripts --no-audit --no-fund "$release_dir"/*.tgz
