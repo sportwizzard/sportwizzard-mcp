@@ -95,7 +95,7 @@ Events, edges and arbitrage rows list who takes part as `participants`, ordered 
 Each odds row is one outcome of a selection:
 
 - `side`: `1` or `2`, the event side the outcome is about; absent for totals, draws, "neither" and futures.
-- `outcomeCode`: SportWizzard's fixed list: `OVER`, `UNDER`, `YES`, `NO`, `WIN` (a moneyline leg is `WIN` with its `side`), `DRAW`, `NEITHER`, `WIN_OR_DRAW`, `EITHER`, `ODD`, `EVEN`, `SCORE` (read `side1Score`/`side2Score`), `RANGE`, `OTHER`, `LABEL` (a categorical answer only the selection label explains).
+- `outcomeCode`: SportWizzard's fixed list: `OVER`, `UNDER`, `YES`, `NO`, `WIN` (a moneyline leg is `WIN` with its `side`), `DRAW`, `NEITHER`, `WIN_OR_DRAW`, `EITHER`, `ODD`, `EVEN`, `SCORE` (read `side1Score`/`side2Score`), `RANGE`, `OTHER`, `LABEL` (a categorical answer only the selection label explains), and `NONE` (the source explicitly offers none of the listed outcomes, such as no goalscorer).
 - `statType`: the fixed stat list (`points`, `rush_yards`, …).
 - `outcomeParticipants`: `[{kind: "competitor" | "player", name}]`, names exactly as the sportsbook sent them. An outcome about a side with no name has none; read the event participant on that `side`.
 

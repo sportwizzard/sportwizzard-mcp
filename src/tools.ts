@@ -100,7 +100,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "get_event_odds",
     description:
-      "Get sportsbook prices for one event, one row per book, market and selection. Rows carry prices, line, outcomeCode, statType, and outcome participants as supplied by the sportsbook. A moneyline leg is WIN, with side 1 or 2 matching the event participants. The response is paginated. Pass nextCursor as cursor for more prices, or use get_odds to filter by sportsbook or market family.",
+      "Get sportsbook prices for one event, one row per book, market and selection. Rows carry prices, line, outcomeCode, statType, and outcome participants as supplied by the sportsbook. NONE means the source explicitly offers none of the listed outcomes, such as no goalscorer. A moneyline leg is WIN, with side 1 or 2 matching the event participants. The response is paginated. Pass nextCursor as cursor for more prices, or use get_odds to filter by sportsbook or market family.",
     path: "/api/v1/odds",
     queryParams: [
       { name: "event_id", type: "string", description: "Event UUID from list_events.", required: true },
