@@ -52,7 +52,7 @@ const api = createServer((req, res) => {
     res.end(JSON.stringify({ success: true, data: [{ id: 'sample-book' }], meta: { count: 1 } }));
   } else if (req.url === '/api/v1/markets') {
     res.end(JSON.stringify({ success: true, data: [{ marketType: 'MONEYLINE', marketSubtype: null }], meta: { count: 1 } }));
-  } else if (req.url === '/api/v1/snapshot?include_history=true') {
+  } else if (req.url === '/api/v1/snapshot?include_history=true' && req.headers['x-api-key'] === 'smoke-key') {
     res.setHeader('ETag', '"smoke-with-history"');
     res.end(JSON.stringify(snapshot));
   } else {
@@ -165,22 +165,9 @@ try {
     await mockClient.close();
   }
 
-  // Exercise the remote MCP tool itself with a loopback CDN fixture. A hostile
+  // Exercise the remote MCP tool itself against the loopback API. A hostile
   // save path must remain one literal output argument when the advertised
   // command is run by a POSIX shell.
-  const snapshotServer = createServer((req, res) => {
-    res.setHeader('Content-Length', '16');
-    res.setHeader('ETag', '"remote-smoke"');
-    if (req.method === 'HEAD') return res.end();
-    res.end('fixture-snapshot');
-  });
-  await new Promise(resolveListen => snapshotServer.listen(0, '127.0.0.1', resolveListen));
-  const oldFetch = globalThis.fetch;
-  const oldSnapshotUrl = process.env.SPORTWIZZARD_SNAPSHOT_URL;
-  const oldHistoryUrl = process.env.SPORTWIZZARD_SNAPSHOT_HISTORY_URL;
-  const snapshotUrl = `http://127.0.0.1:${snapshotServer.address().port}/snapshot.json.gz`;
-  process.env.SPORTWIZZARD_SNAPSHOT_URL = snapshotUrl;
-  process.env.SPORTWIZZARD_SNAPSHOT_HISTORY_URL = snapshotUrl;
   const installedDist = dirname(resolve(entryArgument));
   const { buildServer } = await import(pathToFileURL(resolve(installedDist, 'server.js')));
   const { REMOTE_TOOLS } = await import(pathToFileURL(resolve(installedDist, 'tools.js')));
@@ -210,21 +197,20 @@ try {
     const marker = join(work, 'command-was-injected');
     const hostilePath = join(work, "snapshot'; touch command-was-injected; #.json.gz");
     const remoteResult = payload(await remoteClient.callTool({ name: 'download_snapshot',
-      arguments: { save_path: hostilePath } }));
+      arguments: { save_path: hostilePath, include_history: true } }));
     assert.equal(measurements.length, 9,
-      'a reachable hosted snapshot URL counts as a successful authenticated tool result');
-    await execFileAsync('sh', ['-c', remoteResult.save_command], { cwd: work });
-    assert.equal(await readFile(hostilePath, 'utf8'), 'fixture-snapshot');
+      'a hosted snapshot command counts as a successful authenticated tool result');
+    const run = key => execFileAsync('sh', ['-c', remoteResult.save_command],
+      { cwd: work, env: { ...process.env, SPORTWIZZARD_API_KEY: key } });
+    // A refused key fails the command and leaves no file behind.
+    await assert.rejects(run('wrong-key'));
+    await assert.rejects(readFile(hostilePath));
+    await run('smoke-key');
+    assert.deepEqual(JSON.parse(await readFile(hostilePath, 'utf8')), snapshot);
     await assert.rejects(readFile(marker));
   } finally {
     await remoteClient.close();
     await remoteServer.close();
-    globalThis.fetch = oldFetch;
-    if (oldSnapshotUrl === undefined) delete process.env.SPORTWIZZARD_SNAPSHOT_URL;
-    else process.env.SPORTWIZZARD_SNAPSHOT_URL = oldSnapshotUrl;
-    if (oldHistoryUrl === undefined) delete process.env.SPORTWIZZARD_SNAPSHOT_HISTORY_URL;
-    else process.env.SPORTWIZZARD_SNAPSHOT_HISTORY_URL = oldHistoryUrl;
-    await new Promise(resolveClose => snapshotServer.close(resolveClose));
   }
   const receipt = { result: 'passed', node: process.version,
     environment: 'installed npm tarball; stdio MCP; loopback mock API and dummy fixture key; no production API or credentials',
