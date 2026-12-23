@@ -166,8 +166,8 @@ const MOCK: Record<string, unknown> = {
         dfsSource: "chalkboard",
         dfsMultiplier: 1.78,
         dfsSelectionLabel: "Ben Rice Total Bases Over 0.5",
-        bookSource: "thescore",
-        bookImpliedProbability: 60.67,
+        fairProbability: 60.67,
+        bookCount: 1,
         oddsByBook: [
           { source: "thescore", over: -180, under: 140, impliedProb: 60.67, lastSeen: "2026-07-09T16:57:07Z" },
         ],
