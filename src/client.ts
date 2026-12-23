@@ -50,7 +50,7 @@ export class SportWizzardError extends Error {
  * Perform a GET against a v1 endpoint and return the parsed JSON body.
  * Query params with null/undefined/empty values are dropped.
  */
-export /** The v1 error envelope's message ({ error: { code, message } }), if the body is one. */
+/** The v1 error envelope's message ({ error: { code, message } }), if the body is one. */
 function serverMessage(body: string): string | undefined {
   try {
     const message = JSON.parse(body)?.error?.message;
@@ -60,7 +60,7 @@ function serverMessage(body: string): string | undefined {
   }
 }
 
-function errorMessage(e: unknown): string {
+export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
