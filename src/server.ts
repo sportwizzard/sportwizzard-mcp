@@ -136,7 +136,7 @@ export function buildServer(cfg: ClientConfig, tools: ToolDef[] = TOOLS): Server
           : "full live board (selectionPrice null on every selection — pass include_history=true for line movement); .gz save_path keeps the gzip, other paths save decompressed JSON (~10x larger)",
         save_command: saveCommand,
         instructions:
-          "Run save_command in your own shell with SPORTWIZZARD_API_KEY set to your API key. It needs the Wizard or Archmage plan: curl fails with 401 without a valid key and 403 on a lower plan. The file goes straight to your disk and does not pass through this MCP server.",
+          "Run save_command in your own shell with SPORTWIZZARD_API_KEY set to your API key. It needs the Wizard or Archmage plan: curl fails with 401 without a valid key, 403 on a lower plan and 402 when the plan's monthly limit is used up (upgrade at https://sportwizzard.com/pricing). The file goes straight to your disk and does not pass through this MCP server.",
       };
       await reportSuccessfulMcpToolUse(cfg, result);
       return okResult(result);
