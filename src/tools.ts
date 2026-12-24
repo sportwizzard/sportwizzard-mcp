@@ -163,7 +163,7 @@ export const TOOLS: ToolDef[] = [
     queryParams: [
       { name: "competition", type: "string", description: "Competition code filter (see list_competitions)." },
       { name: "source", type: "string", description: "DFS/book source id to find edges for (e.g. prizepicks, underdog)." },
-      { name: "min_edge", type: "number", description: "Minimum edge threshold (e.g. 5 for 5%)." },
+      { name: "min_edge", type: "number", description: "Minimum edge as a fraction: 0.02 means 2%." },
       { name: "event_id", type: "string", description: "Scope to a single event UUID." },
       CURSOR,
       LIMIT,
@@ -177,7 +177,7 @@ export const TOOLS: ToolDef[] = [
     path: "/api/v1/arbitrage",
     queryParams: [
       { name: "type", type: "string", description: "Arbitrage type.", enum: ["two_way", "three_way"] },
-      { name: "min_profit", type: "number", description: "Minimum guaranteed profit % (e.g. 1 for 1%)." },
+      { name: "min_profit", type: "number", description: "Minimum guaranteed profit as a fraction: 0.01 means 1%." },
       CURSOR,
       LIMIT,
     ],
