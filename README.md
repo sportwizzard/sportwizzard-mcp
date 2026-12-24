@@ -104,6 +104,8 @@ Markets carry `phase` (`PRE` or `LIVE`). With `include_history`, each selection'
 
 A row may also carry `dfsMultiplier`, `suspended: true` and, on exchanges, `liquidityTier`.
 
+An odds row with `dfsLineType` `DEMON` or `GOBLIN` is a PrizePicks line that pays more or less than a standard pick. PrizePicks does not publish the payout, so the row has no price and no multiplier; do not compare it with other prices. In the snapshot the same selection has `visibility` `DFS_DEMON` or `DFS_GOBLIN`.
+
 IDs depend on your key: with an API key on a paid plan, each participant and outcome participant also has `competitorId` (a team) or `playerId` (a person), and odds, edge and arbitrage rows carry `playerId` and source references. Without a key, or on the Free plan, you get names and sides. `competitor_id` and `player_id` filters match events where that competitor or player is a participant.
 
 ### Futures (season-scope markets)
