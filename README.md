@@ -176,6 +176,13 @@ customer settings above. `download_snapshot` writes a file on stdio but returns
 a `save_command` on the hosted server. Never print or commit `~/.npmrc`.
 Open work goes in GitHub issues in this repository.
 
+## Data credits
+
+CS2 match results and player stats include data from
+[Cito API](https://citoapi.com/cs2-dataset/), used under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); we match it to our
+own events and players.
+
 ## License
 
 MIT © SportWizzard LLC
