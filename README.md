@@ -8,21 +8,18 @@ Query live sports-betting data — **odds, player props, +EV edges, arbitrage, s
 
 ```bash
 claude mcp add --transport http sportwizzard https://mcp.sportwizzard.com/mcp \
-  --header "Authorization: Bearer sw_live_your_api_key_here"
+  --header "Authorization: Bearer ak_your_api_key_here"
 ```
 
 ```bash
 codex mcp add sportwizzard --transport http --url https://mcp.sportwizzard.com/mcp \
-  --header "Authorization: Bearer sw_live_your_api_key_here"
+  --header "Authorization: Bearer ak_your_api_key_here"
 ```
 
-The hosted server is a thin proxy: your key is forwarded to the SportWizzard API, which enforces auth and rate limits. All 20 tools work on both transports. (`download_snapshot` on the hosted server returns a ready-to-run `save_command` your agent executes locally, plus the CDN `download_url` when the download is public; with an API key and `include_history=true` the command uses the keyed history route instead. On stdio it writes the file directly.)
+The hosted server is a thin proxy: your key is forwarded to the SportWizzard API, which enforces auth and rate limits. All 20 tools work on both transports. (`download_snapshot` on the hosted server returns a ready-to-run `save_command` your agent executes locally with `SPORTWIZZARD_API_KEY` set; on stdio it writes the file directly. Both need a Wizard or Archmage plan.)
 
 Successful authenticated live tool calls send a best-effort account-usage
 receipt. The measurement request contains no tool arguments or result data.
-For hosted `download_snapshot`, a successful CDN HEAD check counts because
-the tool has verified that the returned download URL is reachable; a failed
-HEAD check does not count.
 
 ## Stdio (local)
 
@@ -33,7 +30,7 @@ npx -y sportwizzard-mcp
 Claude Code:
 
 ```bash
-claude mcp add sportwizzard -e SPORTWIZZARD_API_KEY=sw_live_your_api_key_here -- npx -y sportwizzard-mcp
+claude mcp add sportwizzard -e SPORTWIZZARD_API_KEY=ak_your_api_key_here -- npx -y sportwizzard-mcp
 ```
 
 Claude Desktop (`claude_desktop_config.json` — macOS: `~/Library/Application Support/Claude/`, Windows: `%APPDATA%\Claude\`):
@@ -44,7 +41,7 @@ Claude Desktop (`claude_desktop_config.json` — macOS: `~/Library/Application S
     "sportwizzard": {
       "command": "npx",
       "args": ["-y", "sportwizzard-mcp"],
-      "env": { "SPORTWIZZARD_API_KEY": "sw_live_your_api_key_here" }
+      "env": { "SPORTWIZZARD_API_KEY": "ak_your_api_key_here" }
     }
   }
 }
@@ -73,7 +70,7 @@ Set `SPORTWIZZARD_MOCK=1` to get canned sample responses — useful for wiring u
 | `get_arbitrage` | Arbitrage opportunities with legs and stake fractions (two/three-way). |
 | `list_players` / `list_competitors` / `get_player_stats` / `get_competitor_stats` | Reference data and season/historical stats. |
 | `get_player_game_logs` | Bulk per-game stat rows — the model-training feed. |
-| `download_snapshot` | Save the full live board to disk (tens of MB gzip). `include_history: true` also populates every selection's `selectionPrice` rows (same schema; 5 credits flat vs 1). |
+| `download_snapshot` | Save the full live board to disk (tens of MB gzip); needs a Wizard or Archmage plan. `include_history: true` also populates every selection's `selectionPrice` rows (same schema; 5 credits flat vs 1). |
 | `list_sportsbooks` / `list_competitions` / `list_markets` / `status` | Discover source IDs, covered competitions and supported market types; check customer API availability. |
 | `get_account_usage` | Your plan tier, rate limit, and monthly usage. |
 
@@ -174,10 +171,9 @@ SIGTERM exit. Both prove transport and packaging, not live data quality.
   not update the hosted container.
 
 **Gotchas.** Hosted runtime settings are `MCP_HTTP_PORT` (default 8091),
-`MCP_ALLOWED_HOSTS`, `AUTH_CACHE_TTL_MS`, `RATE_LIMIT_PER_MIN`,
-`SPORTWIZZARD_SNAPSHOT_URL` and `SPORTWIZZARD_SNAPSHOT_HISTORY_URL`, plus the
+`MCP_ALLOWED_HOSTS`, `AUTH_CACHE_TTL_MS` and `RATE_LIMIT_PER_MIN`, plus the
 customer settings above. `download_snapshot` writes a file on stdio but returns
-a `save_command` (and a CDN URL when public) on the hosted server. Never print or commit `~/.npmrc`.
+a `save_command` on the hosted server. Never print or commit `~/.npmrc`.
 Open work goes in GitHub issues in this repository.
 
 ## License

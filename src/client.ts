@@ -50,6 +50,16 @@ export class SportWizzardError extends Error {
  * Perform a GET against a v1 endpoint and return the parsed JSON body.
  * Query params with null/undefined/empty values are dropped.
  */
+/** The v1 error envelope's message ({ error: { code, message } }), if the body is one. */
+function serverMessage(body: string): string | undefined {
+  try {
+    const message = JSON.parse(body)?.error?.message;
+    return typeof message === "string" ? message : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -81,7 +91,8 @@ export async function apiGet(
   }
 
   const text = await res.text();
-  if (res.status === 401 || res.status === 403) {
+  // A 403 that says why (plan too low) is shown as sent, below.
+  if (res.status === 401 || (res.status === 403 && !serverMessage(text))) {
     const suffix = cfg.apiKey
       ? "Your SPORTWIZZARD_API_KEY was rejected — check the key is valid and active."
       : "SPORTWIZZARD_API_KEY is not set. Set it to your SportWizzard API key " +
@@ -181,7 +192,8 @@ export async function downloadSnapshot(
     return { success: true, saved: null, note: "Snapshot not built yet (server warming up) — retry in ~1 minute." };
   }
   if (!res.ok) {
-    throw new SportWizzardError(`SportWizzard API ${res.status} on /api/v1/snapshot`, res.status);
+    const why = serverMessage(await res.text()) ?? res.statusText;
+    throw new SportWizzardError(`SportWizzard API ${res.status} on /api/v1/snapshot: ${why}`, res.status);
   }
 
   const src = Readable.fromWeb(res.body as WebReadableStream);

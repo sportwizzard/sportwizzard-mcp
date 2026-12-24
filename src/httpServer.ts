@@ -2,8 +2,8 @@
 // SportWizzard MCP server — remote Streamable HTTP transport.
 //
 // Same customer tool set as the stdio server (index.ts). `download_snapshot`
-// uses a hosted variant that returns a CDN URL and a safely quoted local
-// command instead of writing to the hosted server's filesystem. Auth: every request must
+// uses a hosted variant that returns a safely quoted local command (run with the
+// caller's own key) instead of writing to the hosted server's filesystem. Auth: every request must
 // carry `Authorization: Bearer <sportwizzard-api-key>`; the key is validated
 // against SB (see auth.ts) and passed straight through as `X-Api-Key` on the
 // downstream REST calls the tools make, exactly like the stdio server passes

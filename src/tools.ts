@@ -35,7 +35,7 @@ export interface ToolDef {
    * but not for the hosted multi-tenant server, so it's excluded there.
    */
   remoteSafe?: boolean;
-  /** Remote snapshot variant: return CDN URL + save_command instead of writing a file. */
+  /** Remote snapshot variant: return the API URL + save_command instead of writing a file. */
   snapshotUrlMode?: boolean;
 }
 
@@ -163,7 +163,7 @@ export const TOOLS: ToolDef[] = [
     queryParams: [
       { name: "competition", type: "string", description: "Competition code filter (see list_competitions)." },
       { name: "source", type: "string", description: "DFS/book source id to find edges for (e.g. prizepicks, underdog)." },
-      { name: "min_edge", type: "number", description: "Minimum edge threshold (e.g. 5 for 5%)." },
+      { name: "min_edge", type: "number", description: "Minimum edge as a fraction: 0.02 means 2%." },
       { name: "event_id", type: "string", description: "Scope to a single event UUID." },
       CURSOR,
       LIMIT,
@@ -177,7 +177,7 @@ export const TOOLS: ToolDef[] = [
     path: "/api/v1/arbitrage",
     queryParams: [
       { name: "type", type: "string", description: "Arbitrage type.", enum: ["two_way", "three_way"] },
-      { name: "min_profit", type: "number", description: "Minimum guaranteed profit % (e.g. 1 for 1%)." },
+      { name: "min_profit", type: "number", description: "Minimum guaranteed profit as a fraction: 0.01 means 1%." },
       CURSOR,
       LIMIT,
     ],
@@ -253,7 +253,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "download_snapshot",
     description:
-      "Download the full live odds board to a file on disk instead of returning it (it is too large for a context window). Provide an absolute save_path: a path ending in .gz keeps the gzip; any other path writes decompressed JSON. Pass include_history=true to include each selection's selectionPrice (line movement: each row {observedAt, lastObservedAt, priceAmerican, priceDecimal, dfsMultiplier, suspended (only when true), liquidityTier (exchanges)}, oldest first, one row per run of an unchanged price; costs 5 credits flat instead of 1 — selectionPrice is null without it). Markets carry `phase` (PRE or LIVE) and exchange selections their current `liquidityTier`. Returns the saved path, byte count and ETag. Re-poll cheaply by passing the returned etag: unchanged data returns not_modified without downloading (each variant has its own etag).",
+      "Download the full live odds board to a file on disk instead of returning it (it is too large for a context window). Needs an API key on the Wizard or Archmage plan. Provide an absolute save_path: a path ending in .gz keeps the gzip; any other path writes decompressed JSON. Pass include_history=true to include each selection's selectionPrice (line movement: each row {observedAt, lastObservedAt, priceAmerican, priceDecimal, dfsMultiplier, suspended (only when true), liquidityTier (exchanges)}, oldest first, one row per run of an unchanged price; costs 5 credits flat instead of 1 — selectionPrice is null without it). Markets carry `phase` (PRE or LIVE) and exchange selections their current `liquidityTier`. Returns the saved path, byte count and ETag. Re-poll cheaply by passing the returned etag: unchanged data returns not_modified without downloading (each variant has its own etag).",
     path: "/api/v1/snapshot",
     localParams: [
       { name: "save_path", type: "string", description: "Absolute file path to write the snapshot to. `.gz` suffix keeps it gzip-compressed; otherwise decompressed JSON is written." },
@@ -303,21 +303,18 @@ export const TOOLS: ToolDef[] = [
 /**
  * Remote (hosted) variant of download_snapshot: the hosted server cannot write
  * to the CUSTOMER's filesystem, but the customer's agent can. So this variant
- * returns the snapshot's CDN download URL + current ETag + a ready-to-run
- * command templated with the agent's save_path; the agent executes it locally
- * and the bytes flow straight from the CDN — never through this MCP server and
- * never into the context window. Post-billing this same shape will carry a
- * short-lived presigned URL instead of the public CDN URL.
+ * returns a ready-to-run command templated with the agent's save_path, which
+ * calls the keyed snapshot route with the customer's own API key. The bytes
+ * never pass through this MCP server or enter the context window.
  */
 const REMOTE_SNAPSHOT_TOOL: ToolDef = {
   name: "download_snapshot",
   description:
-    "Get the full live odds board as a direct CDN download_url with the current etag and a ready-to-run save_command for the save_path you provide. Run the command in your own shell; the file downloads straight from the CDN, not through this server. Pass include_history=true for the variant with each selection's selectionPrice populated (line movement: each row {observedAt, lastObservedAt, priceAmerican, priceDecimal, dfsMultiplier, suspended (only when true), liquidityTier (exchanges)}, oldest first, one row per run of an unchanged price; selectionPrice is null without it). Re-check cheaply by passing the previous etag: if the board hasn't changed you get not_modified and skip the download (each variant has its own etag).",
+    "Get a ready-to-run save_command that downloads the full live odds board to the save_path you provide with your own API key (GET /api/v1/snapshot; needs the Wizard or Archmage plan). Run it in your own shell; the file does not pass through this server. Pass include_history=true for the variant with each selection's selectionPrice populated (line movement: each row {observedAt, lastObservedAt, priceAmerican, priceDecimal, dfsMultiplier, suspended (only when true), liquidityTier (exchanges)}, oldest first, one row per run of an unchanged price; selectionPrice is null without it).",
   path: "/api/v1/snapshot",
   localParams: [
     { name: "save_path", type: "string", description: "Absolute file path ON YOUR MACHINE where you intend to save it; used to template save_command. `.gz` suffix keeps gzip; otherwise the command decompresses to JSON." },
-    { name: "etag", type: "string", description: "Optional: etag from a previous call. Unchanged board returns not_modified — no download needed." },
-    { name: "include_history", type: "boolean", description: "true = the with-history CDN object (every selection's selectionPrice populated). Identical schema either way." },
+    { name: "include_history", type: "boolean", description: "true = populate every selection's selectionPrice. Identical schema either way." },
   ],
   mockKey: "snapshot_file",
   snapshotUrlMode: true,
