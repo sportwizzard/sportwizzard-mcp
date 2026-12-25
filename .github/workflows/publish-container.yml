@@ -22,9 +22,9 @@ permissions:
   pull-requests: read
 
 concurrency:
-  # A newer main commit supersedes an older publish still running.
+  # A publish that started runs to the end; a newer main commit only replaces the one waiting.
   group: publish-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
