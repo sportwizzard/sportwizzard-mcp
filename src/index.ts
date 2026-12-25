@@ -8,10 +8,14 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { loadConfig } from "./client.js";
 import { buildServer } from "./server.js";
-import { TOOLS } from "./tools.js";
+import { REMOTE_TOOLS, TOOLS } from "./tools.js";
 
 const cfg = loadConfig();
-const server = buildServer(cfg, TOOLS);
+const snapshotUrlMode =
+  process.env.SPORTWIZZARD_SNAPSHOT_URL_MODE === "1" ||
+  process.env.SPORTWIZZARD_SNAPSHOT_URL_MODE === "true";
+const tools = snapshotUrlMode ? REMOTE_TOOLS : TOOLS;
+const server = buildServer(cfg, tools);
 
 async function main() {
   const transport = new StdioServerTransport();
@@ -20,7 +24,7 @@ async function main() {
   console.error(
     `sportwizzard-mcp ready — base=${cfg.baseUrl} mode=${
       cfg.mock ? "MOCK" : cfg.apiKey ? "live(keyed)" : "live(no key)"
-    } tools=${TOOLS.length}`
+    } snapshot=${snapshotUrlMode ? "url" : "file"} tools=${tools.length}`
   );
 }
 
