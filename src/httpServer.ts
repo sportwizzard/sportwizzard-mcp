@@ -102,11 +102,15 @@ app.delete("/mcp", (_req, res) => {
   res.writeHead(405).end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed (stateless server has no session to end)." }, id: null }));
 });
 
-app.listen(PORT, "0.0.0.0", () => {
+const server = app.listen(PORT, "0.0.0.0", () => {
   console.log(
     `sportwizzard-mcp (Streamable HTTP) listening on 0.0.0.0:${PORT} — base=${BASE_URL} tools=${REMOTE_TOOLS.length} allowedHosts=${ALLOWED_HOSTS.join(",")}`
   );
 });
+// The tunnel reuses an idle connection for 90 s. Closing it first (Node's default is 5 s) makes a
+// request sent at that moment a 502.
+server.keepAliveTimeout = 95_000;
+server.headersTimeout = 100_000;
 
 process.on("SIGINT", () => process.exit(0));
 process.on("SIGTERM", () => process.exit(0));
