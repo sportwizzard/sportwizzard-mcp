@@ -54,8 +54,30 @@ const SCOPE: ToolParam = {
   name: "scope",
   type: "string",
   description:
-    "Which KIND of market to return. `event` = single-game markets. `season` = season-long futures (division/conference/championship winners, awards, team win totals, season leaders, full-season player props). `tournament` = golf/tennis tournament outrights — a different product from season futures. Exact match: `season` does NOT include TOURNAMENT rows. Omit for all scopes (the default). An unrecognised value returns 400 listing the valid ones, so a typo can never look like \"no futures exist\".",
-  enum: ["event", "season", "tournament"],
+    "Which KIND of market to return. `event` = single-game markets. `season` = season-long futures (division/conference/championship winners, awards, team win totals, season leaders, full-season player props). `tournament` = golf/tennis tournament outrights — a different product from season futures. `series` = playoff series bets. Exact match: `season` does NOT include TOURNAMENT or SERIES rows. Omit for all scopes (the default). An unrecognised value returns 400 listing the valid ones, so a typo can never look like \"no futures exist\".",
+  enum: ["event", "season", "tournament", "series"],
+};
+const ODDS_FORMAT: ToolParam = {
+  name: "odds_format",
+  type: "string",
+  description: "Price representation: american, decimal, probability, or all (default all).",
+  enum: ["american", "decimal", "probability", "all"],
+};
+const IS_MAIN: ToolParam = {
+  name: "is_main",
+  type: "boolean",
+  description:
+    "When true, keep only each market's primary (most balanced two-way) line per book+market+period+scope.",
+};
+const DATE_DAY: ToolParam = {
+  name: "date",
+  type: "string",
+  description: "Keep only markets whose event starts on this UTC calendar day (YYYY-MM-DD).",
+};
+const SEASON_YEAR: ToolParam = {
+  name: "season",
+  type: "integer",
+  description: "Season year filter (e.g. 2026).",
 };
 
 export const TOOLS: ToolDef[] = [
@@ -69,7 +91,10 @@ export const TOOLS: ToolDef[] = [
       { name: "competition", type: "string", description: "Competition code (e.g. mlb, wnba, mls, pga-tour, fifa-world-cup). See list_competitions." },
       { name: "competitor_id", type: "string", description: "Filter to events where this competitor (UUID from list_competitors) is a participant." },
       { name: "player_id", type: "string", description: "Filter to events where this player (UUID from list_players) is a participant, e.g. a tennis player's matches or a golfer's tournaments." },
+      { name: "season_id", type: "string", description: "Canonical season UUID (mutually exclusive with season)." },
+      SEASON_YEAR,
       { name: "status", type: "string", description: "Event status filter (e.g. scheduled, live, final)." },
+      { name: "include", type: "string", description: "Opt-in extra fields; 'source_references' is returned only for paid API keys." },
       { name: "starts_after", type: "string", description: "ISO-8601 timestamp; only events starting at/after this time." },
       { name: "starts_before", type: "string", description: "ISO-8601 timestamp; only events starting at/before this time." },
       CURSOR,
@@ -80,17 +105,20 @@ export const TOOLS: ToolDef[] = [
   {
     name: "get_event",
     description:
-      "Full detail for a single event: participants (as in list_events, plus each side's final `score` once the box score exists), the latest live `state` when a source reported one ({status, period, clock, side1Score, side2Score, source, observedAt}), startTime, status, competition, venue, season year, and rich game context — weather, confirmed/projected lineups, probable pitchers, and officials where the competition provides them. The model-builder's pre-game context endpoint. Use an event id from list_events.",
+      "Full detail for a single event: participants (as in list_events, plus each side's final `score` once the box score exists), the latest live `state` when a source reported one ({status, period, clock, side1Score, side2Score}; `source` and `observedAt` are sent only to paid API keys), startTime, status, competition, venue, season year, and rich game context — weather, confirmed/projected lineups, probable pitchers, and officials where the competition provides them. Pass include_context_history=true for the timestamped change log (5 credits instead of 1). Use an event id from list_events.",
     path: "/api/v1/events/{event_id}",
     pathParams: [
       { name: "event_id", type: "string", description: "Event UUID (from list_events)." },
+    ],
+    queryParams: [
+      { name: "include_context_history", type: "boolean", description: "When true, populate contextHistory (costs 5 credits instead of 1)." },
     ],
     mockKey: "event_detail",
   },
   {
     name: "get_event_stats",
     description:
-      "The box score for a single event: every player's stat line (e.g. batting_stats/pitching_stats JSON per player) plus the competitor-level result row (side1Id/side2Id, side1Score/side2Score, competitor stats). Use an event id from list_events; works for final and in-progress events that have stats.",
+      "The box score for a single event: every player's stat line (e.g. batting_stats/pitching_stats JSON per player) plus the competitor-level result row (side1Score/side2Score, competitor stats; `playerId`, `competitorId`, `side1Id`, `side2Id` are sent only to paid API keys). Use an event id from list_events; works for final and in-progress events that have stats.",
     path: "/api/v1/events/{event_id}/stats",
     pathParams: [
       { name: "event_id", type: "string", description: "Event UUID (from list_events)." },
@@ -104,6 +132,8 @@ export const TOOLS: ToolDef[] = [
     path: "/api/v1/odds",
     queryParams: [
       { name: "event_id", type: "string", description: "Event UUID from list_events.", required: true },
+      ODDS_FORMAT,
+      IS_MAIN,
       CURSOR,
       { name: "limit", type: "integer", description: "Maximum markets per page (default 10, maximum 50)." },
     ],
@@ -115,7 +145,7 @@ export const TOOLS: ToolDef[] = [
     name: "get_odds",
     description:
       "Core odds query. Returns a flat array of book prices, narrowed by any combination of event_id, player_id, competitor_id, sportsbook, market, competition and scope. Rows carry `outcomeCode`, `side` (1/2) and any target, range or score as described in get_event_odds. Called with no filters it paginates hard — narrow to at least one entity. Paginate with cursor.\n\n" +
-      "FUTURES live here: pass scope=season for season-long futures (division/conference/championship winners, award odds, team win totals, season leaders, full-season player props — a PLAYER_TOTAL_PASS_YARDS at scope=season is a ~3,750.5 SEASON line, not a game line), or scope=tournament for golf/tennis outrights. Futures rows are described by three ORTHOGONAL axes: `marketScope` (SEASON | TOURNAMENT — what the market is about; omitted entirely on ordinary game rows), `period` (the window within that season: REG_SEASON settles at the end of the regular season, FULL runs through the playoffs) and `segment` (the slice of the competition: AFC_EAST, NFC_WEST, AL, NL, SEC ... — present only when the market is segment-scoped). READ `segment` — it is load-bearing: all 32 NFL DIVISION_WINNER selections share ONE seasonId (eventId is null on futures), so ignoring segment turns 8 separate division races into one nonsensical 32-team market.\n\n" +
+      "FUTURES live here: pass scope=season for season-long futures (division/conference/championship winners, award odds, team win totals, season leaders, full-season player props — a PLAYER_TOTAL_PASS_YARDS at scope=season is a ~3,750.5 SEASON line, not a game line), or scope=tournament for golf/tennis outrights, or scope=series for playoff series bets. Futures rows are described by three ORTHOGONAL axes: `marketScope` (SEASON | TOURNAMENT | SERIES — what the market is about; omitted entirely on ordinary game rows), `period` (the window within that season: REG_SEASON settles at the end of the regular season, FULL runs through the playoffs) and `segment` (the slice of the competition: AFC_EAST, NFC_WEST, AL, NL, SEC ... — present only when the market is segment-scoped). READ `segment` — it is load-bearing: all 32 NFL DIVISION_WINNER selections share ONE seasonId (eventId is null on futures), so ignoring segment turns 8 separate division races into one nonsensical 32-team market.\n\n" +
       "Futures gotchas: winner/award markets are CATEGORICAL — one YES selection per competitor with no `side`, and most books offer no NO side, so these are not two-way markets. `eventStartTime` on a futures row is the season's END DATE (e.g. the Super Bowl date), NOT a kickoff. Every book's futures for a competition carry the same seasonId (eventId is null), so scope=season + competition is already a cross-book board. Futures are deliberately EXCLUDED from get_edges and get_arbitrage — season markets never enter de-vig or edge math (a product decision, not a gap).",
     path: "/api/v1/odds",
     queryParams: [
@@ -125,6 +155,10 @@ export const TOOLS: ToolDef[] = [
       { name: "sportsbook", type: "string", description: "Sportsbook / DFS source id (e.g. draftkings, prizepicks). See list_sportsbooks." },
       { name: "market", type: "string", description: "Market FAMILY filter, matched as a substring (e.g. MONEYLINE, SPREAD, PLAYER_TOTAL, TEAM_TOTAL, CATEGORICAL). The specific token — DIVISION_WINNER, AWARD_MVP, SEASON_LEADER_PASS_YARDS, TEAM_TOTAL_WINS — is each row's `marketSubtype`, not this filter: winner/award futures live under market=CATEGORICAL. See list_markets." },
       { name: "competition", type: "string", description: "Competition code filter (see list_competitions)." },
+      DATE_DAY,
+      SEASON_YEAR,
+      ODDS_FORMAT,
+      IS_MAIN,
       SCOPE,
       CURSOR,
       LIMIT,
@@ -139,7 +173,7 @@ export const TOOLS: ToolDef[] = [
     pathParams: [
       { name: "player_id", type: "string", description: "Player UUID (from list_players)." },
     ],
-    queryParams: [CURSOR, LIMIT],
+    queryParams: [DATE_DAY, SEASON_YEAR, ODDS_FORMAT, IS_MAIN, CURSOR, LIMIT],
     mockKey: "odds",
   },
   {
@@ -150,7 +184,7 @@ export const TOOLS: ToolDef[] = [
     pathParams: [
       { name: "competitor_id", type: "string", description: "Competitor UUID (from list_competitors)." },
     ],
-    queryParams: [CURSOR, LIMIT],
+    queryParams: [DATE_DAY, SEASON_YEAR, ODDS_FORMAT, IS_MAIN, CURSOR, LIMIT],
     mockKey: "odds",
   },
 
@@ -173,11 +207,14 @@ export const TOOLS: ToolDef[] = [
   {
     name: "get_arbitrage",
     description:
-      "Arbitrage scanner: cross-book opportunities with a guaranteed profit, including the event's `participants`, each leg (source, selection, `outcomeCode`, `side` 1/2 where the leg is about one side, odds) and the optimal stake fractions. Player and source-reference IDs are sent only to an API key on a paid plan. Filter by type (two_way | three_way) and minimum profit %. Paginate with cursor. GAME markets only: season and tournament futures are excluded by design (categorical winner/award markets have no NO side to arb against and never enter de-vig math).",
+      "Arbitrage scanner: cross-book opportunities with a guaranteed profit, including the event's `participants`, each leg (source, selection, `outcomeCode`, `side` 1/2 where the leg is about one side, odds) and the optimal stake fractions. Player and source-reference IDs are sent only to an API key on a paid plan. Filter by type (two_way | three_way), competition, event_id, includeExchanges and minimum profit fraction. Paginate with cursor. GAME markets only: season and tournament futures are excluded by design (categorical winner/award markets have no NO side to arb against and never enter de-vig math).",
     path: "/api/v1/arbitrage",
     queryParams: [
       { name: "type", type: "string", description: "Arbitrage type.", enum: ["two_way", "three_way"] },
+      { name: "competition", type: "string", description: "Competition code(s), comma-separated (see list_competitions)." },
+      { name: "event_id", type: "string", description: "Scope to a single event UUID." },
       { name: "min_profit", type: "number", description: "Minimum guaranteed profit as a fraction: 0.01 means 1%." },
+      { name: "includeExchanges", type: "boolean", description: "Include betting exchanges alongside sportsbooks (default false)." },
       CURSOR,
       LIMIT,
     ],
@@ -188,11 +225,13 @@ export const TOOLS: ToolDef[] = [
   {
     name: "list_players",
     description:
-      "List players (reference resource). Filter by competition and/or competitor. Returns player UUIDs to use with get_player_odds and get_player_stats. Paginate with cursor.",
+      "List players (reference resource). Filter by competition, competitor and/or season. Player UUIDs (`id`) and `competitorId` are returned only to an API key on a paid plan (free/anonymous callers receive names, competition and position). Paginate with cursor.",
     path: "/api/v1/players",
     queryParams: [
       { name: "competition", type: "string", description: "Competition code filter (see list_competitions)." },
       { name: "competitor_id", type: "string", description: "Competitor UUID filter (from list_competitors)." },
+      SEASON_YEAR,
+      { name: "include", type: "string", description: "Opt-in extra fields; 'source_references' is returned only for paid API keys." },
       CURSOR,
       LIMIT,
     ],
@@ -205,6 +244,8 @@ export const TOOLS: ToolDef[] = [
     path: "/api/v1/competitors",
     queryParams: [
       { name: "competition", type: "string", description: "Competition code filter (see list_competitions)." },
+      SEASON_YEAR,
+      { name: "include", type: "string", description: "Opt-in extra fields; 'source_references' is returned only for paid API keys." },
       CURSOR,
       LIMIT,
     ],
@@ -226,7 +267,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "get_competitor_stats",
     description:
-      "Per-game stats and results for a single competitor (side1Id/side2Id and side1Score/side2Score, result, competitor stat JSON per event). Use a competitor id from list_competitors; optionally scope to one season.",
+      "Per-game stats and results for a single competitor (side1Score/side2Score, result, overtimes, competitor stat JSON per event; `side1Id`/`side2Id` are sent only to paid API keys). Use a competitor id from list_competitors; optionally scope to one season.",
     path: "/api/v1/competitors/{competitor_id}/stats",
     pathParams: [
       { name: "competitor_id", type: "string", description: "Competitor UUID (from list_competitors)." },
