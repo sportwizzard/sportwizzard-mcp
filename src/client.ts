@@ -61,7 +61,10 @@ function serverMessage(body: string): string | undefined {
 }
 
 export function errorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  if (!(e instanceof Error)) return String(e);
+  // fetch says only "fetch failed"; the cause carries the reason (ECONNRESET, ENOTFOUND...).
+  const code = (e.cause as { code?: string } | undefined)?.code;
+  return code ? `${e.message} (${code})` : e.message;
 }
 
 export async function apiGet(
@@ -85,7 +88,11 @@ export async function apiGet(
 
   let res: Response;
   try {
-    res = await fetch(url, { headers });
+    // A dropped connection gets one more try: a read is safe to repeat.
+    res = await fetch(url, { headers }).catch((e: unknown) => {
+      console.error(`Retrying ${path} after a network error: ${errorMessage(e)}`);
+      return fetch(url, { headers });
+    });
   } catch (e) {
     throw new SportWizzardError(`Network error calling ${path}: ${errorMessage(e)}`);
   }

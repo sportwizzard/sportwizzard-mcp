@@ -15,6 +15,7 @@ const started = performance.now();
 const validKey = 'http-smoke-key';
 const odds = [{ marketScope: 'SEASON', selection: 'Buffalo Bills', priceAmerican: -180 }];
 const requests = [];
+let dropped = false;
 const api = createServer((req, res) => {
   const key = req.headers['x-api-key'];
   requests.push({ url: req.url, key });
@@ -31,6 +32,11 @@ const api = createServer((req, res) => {
     return res.end();
   }
   if (req.url === '/api/v1/odds?scope=season' && key === validKey) {
+    // The first try loses its connection; the tool call must still answer.
+    if (!dropped) {
+      dropped = true;
+      return req.socket.destroy();
+    }
     return res.end(JSON.stringify({ success: true, data: odds, nextCursor: null, meta: { count: 1 } }));
   }
   res.writeHead(400);
