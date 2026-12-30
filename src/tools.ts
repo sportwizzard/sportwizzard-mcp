@@ -192,13 +192,14 @@ export const TOOLS: ToolDef[] = [
   {
     name: "get_edges",
     description:
-      "SportWizzard's edge finder: DFS/book offers that are +EV versus the devigged fair market, with the edge %, the book(s) setting fair value, and per-book odds. Each row carries the event's `participants` and the offer's `outcomeCode` (OVER/UNDER ...); `playerId` is sent only to an API key on a paid plan. Filter by competition, source (DFS/book), minimum edge, or a single event. Paginate with cursor. GAME markets only: season and tournament futures are excluded by design — they never enter de-vig or edge math, so an empty result here says nothing about futures coverage (query those with get_odds scope=season).",
+      "SportWizzard's edge finder: DFS picks priced against the devigged fair sportsbook market, with `fairProbability`, `breakEvenPct`, `expectedValue` (fraction: fair chance / break-even - 1, null when either is unknown), the book count, and per-book odds. Estimated fair probabilities and payouts remain marked (`fairProbabilityEstimated`, `twoPickPayoutEstimated`). Each row carries the event's `participants` and the offer's `outcomeCode` (OVER/UNDER ...); `playerId` is sent only to an API key on a paid plan. Filter by competition, source (DFS app), minimum expected value (`min_edge`), or a single event. Default sort is `rank` (decision 0114); pass `sort=expected_value` to sort by EV descending (nulls last). Unpaid responses cut at 5,000 rows after filtering and set `meta.truncated=true`. Paginate with cursor. GAME markets only: season and tournament futures are excluded by design (query those with get_odds scope=season).",
     path: "/api/v1/edges",
     queryParams: [
       { name: "competition", type: "string", description: "Competition code filter (see list_competitions)." },
-      { name: "source", type: "string", description: "DFS/book source id to find edges for (e.g. prizepicks, underdog)." },
-      { name: "min_edge", type: "number", description: "Minimum edge as a fraction: 0.02 means 2%." },
+      { name: "source", type: "string", description: "DFS source id (e.g. prizepicks, underdog, sleeper)." },
+      { name: "min_edge", type: "number", description: "Minimum expected value as a fraction in [0, 1] (e.g. 0.05 = 5%). Omit for no filter." },
       { name: "event_id", type: "string", description: "Scope to a single event UUID." },
+      { name: "sort", type: "string", description: "Sort order: rank (default) or expected_value (EV descending, nulls last).", enum: ["rank", "expected_value"] },
       CURSOR,
       LIMIT,
     ],
