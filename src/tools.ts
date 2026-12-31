@@ -22,6 +22,10 @@ export interface ToolDef {
   description: string;
   /** REST path template. `{param}` placeholders are filled from pathParams. */
   path: string;
+  /** HTTP method (default GET). */
+  method?: "GET" | "POST";
+  /** Optional explicit JSON Schema for POST JSON bodies (overrides flat param mapping). */
+  bodySchema?: Record<string, unknown>;
   pathParams?: ToolParam[];
   queryParams?: ToolParam[];
   /** mock-mode fixture key (see mock.ts). */
@@ -219,6 +223,51 @@ export const TOOLS: ToolDef[] = [
       LIMIT,
     ],
     mockKey: "edges",
+  },
+  {
+    name: "price_picks",
+    description:
+      "Price a list of 1-25 DFS picks as of 'now', a past UTC minute (ISO-8601), or 'close' (last price seen strictly before the event's start time) using the exact same devigged fair-chance engine as get_edges and the slip payout math of DFS EV. Works on finished events back to early 2026 (returns a plain reason when no price was stored at that time, when all book quotes were suspended/stale/moved, or when rules differ from books). Uses each selection's own price history at the asked line (never the market's current line), drops suspended or pulled quotes, and applies the 60s moved-line check across sibling lines. Known limit: automatic start-time sync only moves scheduled games by 15 min-72 h, so smaller late tipoffs (< 15 min) keep the scheduled start time. Pass effective line/side/payout/boostPct for promos (promo mechanics like extra-counting stats are caller inputs). Omit boostPct if payout already includes the boost. Shared eventId legs assume independence and return correlationNote. Requires a paid API key (Apprentice or higher): 5 credits per distinct event when any leg reads historical/close/finished-event data, or 1 credit per event when all legs price open live markets at 'now' (0 on validation error or no resolved events). Omits internal market/selection/outcome IDs and source references.",
+    path: "/api/v1/edges/price",
+    method: "POST",
+    bodySchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["picks"],
+      properties: {
+        app: { type: "string", description: "Default DFS source/app id (e.g. sleeper, prizepicks, underdog, betr, chalkboard, dabble, boom, hotstreak, parlayplay)." },
+        gameType: { type: "string", description: "Slip type when explicit payout is omitted (default Standard; e.g. Standard, Flex, Power, Max)." },
+        payout: { type: "number", description: "Explicit all-hit slip payout multiplier (e.g. 6.0 for 6x). Mutually exclusive with payouts." },
+        payouts: { type: "array", items: { type: "number" }, description: "Explicit tier payout multipliers, index 0 = all hit, index 1 = one miss, etc. Mutually exclusive with payout." },
+        boostPct: { type: "number", description: "Optional boost percentage (0 to 1000) applied using app boost rules. Omit if payout already includes the boost." },
+        asOf: { type: "string", description: "Default evaluation time: 'now' (default), 'close' (start_time - 1s), or ISO-8601 UTC timestamp (not in the future)." },
+        picks: {
+          type: "array",
+          minItems: 1,
+          maxItems: 25,
+          description: "1 to 25 picks to price.",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["eventId", "stat", "side"],
+            properties: {
+              eventId: { type: "string", description: "Event UUID from list_events." },
+              playerId: { type: "string", description: "Optional player UUID (exact match). Omit for team/game markets." },
+              playerName: { type: "string", description: "Optional player name resolved uniquely against the event's participants." },
+              stat: { type: "string", description: "Stat shorthand or marketSubtype (e.g. PTS, REB, AST, PRA, SOG, REC_YARDS, PLAYER_TOTAL_POINTS)." },
+              period: { type: "string", description: "Event period (default FULL; e.g. FULL, 1H, 1Q, 1P)." },
+              line: { type: "number", description: "Line value (e.g. 25.5). Pass the effective line for discounted promos." },
+              targetValue: { type: "number", description: "Optional milestone target (e.g. 25 for 25+)." },
+              side: { type: "string", description: "OVER/MORE/HIGHER/YES, UNDER/LESS/LOWER/NO, HOME, AWAY, or DRAW." },
+              source: { type: "string", description: "Optional per-leg DFS source override (defaults to top-level app)." },
+              multiplier: { type: "number", description: "Optional per-leg DFS multiplier for dynamic apps when explicit payout is omitted." },
+              asOf: { type: "string", description: "Optional per-leg override: 'now', 'close', or ISO-8601 UTC timestamp." },
+            },
+          },
+        },
+      },
+    },
+    mockKey: "price_picks",
   },
   {
     name: "get_arbitrage",

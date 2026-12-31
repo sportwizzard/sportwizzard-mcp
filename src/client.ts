@@ -67,40 +67,42 @@ export function errorMessage(e: unknown): string {
   return code ? `${e.message} (${code})` : e.message;
 }
 
-export async function apiGet(
+export async function apiPost(
   cfg: ClientConfig,
   path: string,
-  query: Record<string, unknown> = {}
+  body: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
   const url = new URL(cfg.baseUrl + path);
-  for (const [k, v] of Object.entries(query)) {
-    if (v === undefined || v === null || v === "") continue;
-    url.searchParams.set(k, String(v));
-  }
-
   const headers: Record<string, string> = {
     Accept: "application/json",
+    "Content-Type": "application/json",
     "User-Agent": USER_AGENT,
   };
-  // Data endpoints are currently permitAll (pre-billing) so a key is optional,
-  // but we always send it when present so metering "just works" once enforced.
   if (cfg.apiKey) headers["X-Api-Key"] = cfg.apiKey;
+  const payload = JSON.stringify(body);
 
   let res: Response;
   try {
-    // A dropped connection gets one more try: a read is safe to repeat.
-    res = await fetch(url, { headers }).catch((e: unknown) => {
+    res = await fetch(url, { method: "POST", headers, body: payload }).catch((e: unknown) => {
       console.error(`Retrying ${path} after a network error: ${errorMessage(e)}`);
-      return fetch(url, { headers });
+      return fetch(url, { method: "POST", headers, body: payload });
     });
   } catch (e) {
     throw new SportWizzardError(`Network error calling ${path}: ${errorMessage(e)}`);
   }
 
+  return parseApiResponse(path, res, cfg.apiKey);
+}
+
+async function parseApiResponse(
+  path: string,
+  res: Response,
+  apiKey?: string
+): Promise<Record<string, unknown>> {
   const text = await res.text();
   // A 403 that says why (plan too low) is shown as sent, below.
   if (res.status === 401 || (res.status === 403 && !serverMessage(text))) {
-    const suffix = cfg.apiKey
+    const suffix = apiKey
       ? "Your SPORTWIZZARD_API_KEY was rejected — check the key is valid and active."
       : "SPORTWIZZARD_API_KEY is not set. Set it to your SportWizzard API key " +
         "(get one at https://sportwizzard.com/account), or set SPORTWIZZARD_MOCK=1 to try with sample data.";
@@ -139,6 +141,39 @@ export async function apiGet(
     if (e instanceof SportWizzardError) throw e;
     throw new SportWizzardError(`Invalid JSON from ${path}`);
   }
+}
+
+export async function apiGet(
+  cfg: ClientConfig,
+  path: string,
+  query: Record<string, unknown> = {}
+): Promise<Record<string, unknown>> {
+  const url = new URL(cfg.baseUrl + path);
+  for (const [k, v] of Object.entries(query)) {
+    if (v === undefined || v === null || v === "") continue;
+    url.searchParams.set(k, String(v));
+  }
+
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "User-Agent": USER_AGENT,
+  };
+  // Data endpoints are currently permitAll (pre-billing) so a key is optional,
+  // but we always send it when present so metering "just works" once enforced.
+  if (cfg.apiKey) headers["X-Api-Key"] = cfg.apiKey;
+
+  let res: Response;
+  try {
+    // A dropped connection gets one more try: a read is safe to repeat.
+    res = await fetch(url, { headers }).catch((e: unknown) => {
+      console.error(`Retrying ${path} after a network error: ${errorMessage(e)}`);
+      return fetch(url, { headers });
+    });
+  } catch (e) {
+    throw new SportWizzardError(`Network error calling ${path}: ${errorMessage(e)}`);
+  }
+
+  return parseApiResponse(path, res, cfg.apiKey);
 }
 
 /**
