@@ -192,14 +192,29 @@ export const TOOLS: ToolDef[] = [
   {
     name: "get_edges",
     description:
-      "SportWizzard's edge finder: DFS picks priced against the devigged fair sportsbook market, with `fairProbability`, `breakEvenPct`, `expectedValue` (fraction: fair chance / break-even - 1, null when either is unknown), the book count, and per-book odds. Estimated fair probabilities and payouts remain marked (`fairProbabilityEstimated`, `twoPickPayoutEstimated`). Each row carries the event's `participants` and the offer's `outcomeCode` (OVER/UNDER ...); `playerId` is sent only to an API key on a paid plan. Filter by competition, source (DFS app), minimum expected value (`min_edge`), or a single event. Default sort is `rank` (decision 0114); pass `sort=expected_value` to sort by EV descending (nulls last). Unpaid responses cut at 5,000 rows after filtering and set `meta.truncated=true`. Paginate with cursor. GAME markets only: season and tournament futures are excluded by design (query those with get_odds scope=season).",
+      "SportWizzard's edge finder: DFS picks priced against the devigged fair sportsbook market, with `fairProbability`, `breakEvenPct`, `expectedValue` (fraction: fair chance / break-even - 1, null when either is unknown), `bookCount`, `minBookChance`/`maxBookChance` across two-sided books, `priceAgeSeconds`, and per-book odds. Estimated fair probabilities and payouts remain marked (`fairProbabilityEstimated`, `twoPickPayoutEstimated`). Each row carries the event's `participants` and the offer's `outcomeCode` (OVER/UNDER ...); `playerId` is sent only to an API key on a paid plan. Passing both `source` and `competition` returns every current pick without the 1,000-per-app cap and reports `meta.coverage` (stored, priced, dropped by reason, returned); pass `include_unpriced=true` with both to include unpriced picks with a plain `fairProbabilityNote` reason. After a restart, `meta.loading=true` until the first board loads. Default sort is `rank` (decision 0114). Unpaid responses cut at 5,000 rows after filtering and set `meta.truncated=true`. Paginate with cursor. GAME markets only: season and tournament futures are excluded by design (query those with get_odds scope=season).",
     path: "/api/v1/edges",
     queryParams: [
       { name: "competition", type: "string", description: "Competition code filter (see list_competitions)." },
       { name: "source", type: "string", description: "DFS source id (e.g. prizepicks, underdog, sleeper)." },
       { name: "min_edge", type: "number", description: "Minimum expected value as a fraction in [0, 1] (e.g. 0.05 = 5%). Omit for no filter." },
       { name: "event_id", type: "string", description: "Scope to a single event UUID." },
-      { name: "sort", type: "string", description: "Sort order: rank (default) or expected_value (EV descending, nulls last).", enum: ["rank", "expected_value"] },
+      { name: "player_name", type: "string", description: "Case-insensitive substring match on player name." },
+      { name: "stat", type: "string", description: "Exact stat type or market subtype filter (case-insensitive, e.g. PTS or PLAYER_TOTAL_POINTS)." },
+      { name: "outcome_code", type: "string", description: "Outcome side filter (e.g. OVER or UNDER)." },
+      { name: "min_multiplier", type: "number", description: "Minimum DFS multiplier." },
+      { name: "max_multiplier", type: "number", description: "Maximum DFS multiplier." },
+      { name: "min_books", type: "integer", description: "Minimum independent book count." },
+      { name: "min_chance", type: "number", description: "Minimum fair probability percentage (0 to 100)." },
+      { name: "max_chance", type: "number", description: "Maximum fair probability percentage (0 to 100)." },
+      { name: "max_price_age", type: "integer", description: "Maximum DFS price age in seconds." },
+      { name: "pick_kind", type: "string", description: "Pick kind filter: 'standard' (normal non-promo picks), 'promo' (any promo), or exact pickKind label (e.g. Discount, Free Pick, Demon, Goblin)." },
+      { name: "starts_after", type: "string", description: "ISO-8601 timestamp; only events starting at/after this time." },
+      { name: "starts_before", type: "string", description: "ISO-8601 timestamp; only events starting at/before this time." },
+      { name: "exclude_event", type: "string", description: "Comma-separated event UUIDs to exclude." },
+      { name: "exclude_player", type: "string", description: "Comma-separated player names to exclude (case-insensitive)." },
+      { name: "include_unpriced", type: "boolean", description: "Include picks no book prices with a plain reason in `fairProbabilityNote` (requires both `source` and `competition`)." },
+      { name: "sort", type: "string", description: "Sort order: rank (default), expected_value, fair_probability, multiplier, start_time (earliest first), or books.", enum: ["rank", "expected_value", "fair_probability", "multiplier", "start_time", "books"] },
       CURSOR,
       LIMIT,
     ],
@@ -226,9 +241,10 @@ export const TOOLS: ToolDef[] = [
   {
     name: "list_players",
     description:
-      "List players (reference resource). Filter by competition, competitor and/or season. Player UUIDs (`id`) and `competitorId` are returned only to an API key on a paid plan (free/anonymous callers receive names, competition and position). Paginate with cursor.",
+      "List players (reference resource). Filter by name, competition, competitor and/or season. Pass `name` (e.g. 'Jaylen Brown' or 'Brown') for case-insensitive prefix or last-name search (ignores `season` when set). Player UUIDs (`id`) and `competitorId` are returned only to an API key on a paid plan (free/anonymous callers receive names, competition and position). Paginate with cursor.",
     path: "/api/v1/players",
     queryParams: [
+      { name: "name", type: "string", description: "Case-insensitive player name search (prefix or word prefix, e.g. 'Jaylen Brown')." },
       { name: "competition", type: "string", description: "Competition code filter (see list_competitions)." },
       { name: "competitor_id", type: "string", description: "Competitor UUID filter (from list_competitors)." },
       SEASON_YEAR,
