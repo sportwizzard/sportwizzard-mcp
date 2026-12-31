@@ -9,7 +9,7 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { readFileSync } from "node:fs";
-import { apiGet, downloadSnapshot, ClientConfig, SportWizzardError, reportSuccessfulMcpToolUse } from "./client.js";
+import { apiGet, apiPost, downloadSnapshot, ClientConfig, SportWizzardError, reportSuccessfulMcpToolUse } from "./client.js";
 import { mockFor } from "./mock.js";
 
 /** Package version, read from package.json so serverInfo never drifts from the release. */
@@ -33,6 +33,7 @@ interface SchemaProperty {
 }
 
 function inputSchema(def: ToolDef) {
+  if (def.bodySchema) return def.bodySchema;
   const properties: Record<string, SchemaProperty> = {};
   const required: string[] = [];
   for (const p of def.pathParams ?? []) {
@@ -204,7 +205,10 @@ export function buildServer(cfg: ClientConfig, tools: ToolDef[] = TOOLS): Server
     // the call even without a key. Once metering is enforced the server replies
     // 401/403 and the client turns that into a clear "set your API key" message.
     try {
-      const body = await apiGet(cfg, path, query);
+      const body =
+        def.method === "POST"
+          ? await apiPost(cfg, path, args)
+          : await apiGet(cfg, path, query);
       await reportSuccessfulMcpToolUse(cfg, body);
       return okResult(body);
     } catch (e) {
