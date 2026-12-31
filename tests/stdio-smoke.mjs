@@ -47,6 +47,19 @@ const api = createServer((req, res) => {
     });
     return;
   }
+  if (req.url === '/api/v1/edges/best-slips' && req.method === 'POST') {
+    let raw = '';
+    req.on('data', chunk => { raw += chunk; });
+    req.on('end', () => {
+      const body = JSON.parse(raw);
+      assert.equal(req.headers['x-api-key'], 'smoke-key');
+      assert.equal(body.app, 'prizepicks');
+      assert.equal(body.promos[0].boostPct, 50);
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ app: 'PrizePicks', gameType: 'Standard', legs: 2, slips: [{ chance: 0.2889, payouts: [4.0], valuePerDollar: 0.1556 }], disclaimer: 'Suggest-only.' }));
+    });
+    return;
+  }
   requests.push(req.url);
   if (req.url?.startsWith('/api/v1/odds?event_id=')) {
     res.setHeader('Content-Type', 'application/json');
@@ -137,6 +150,10 @@ try {
     arguments: { asOf: 'close', app: 'underdog', payout: 2, picks: [{ eventId, stat: 'PTS', line: 25.5, side: 'MORE', playerName: 'LeBron James' }] } }));
   assert.equal(priced.creditsPerEvent, 5);
   assert.equal(priced.legs[0].fairProbability, 51.09);
+  const best = payload(await client.callTool({ name: 'best_slips',
+    arguments: { app: 'prizepicks', legs: 2, promos: [{ kind: 'PROFIT_BOOST', boostPct: 50 }] } }));
+  assert.equal(best.app, 'PrizePicks');
+  assert.equal(best.slips[0].payouts[0], 4.0);
   const eventTooWide = await client.callTool({ name: 'get_event_odds',
     arguments: { event_id: eventId, limit: 5000 } });
   assert.equal(eventTooWide.isError, true);
@@ -156,7 +173,7 @@ try {
     '/api/v1/odds?event_id=ef13f797-8d8b-4bef-b0ba-ba647493e410&cursor=event-page-2&limit=2',
     '/api/v1/snapshot?include_history=true',
   ]);
-  assert.equal(measurements.length, 9, 'only successful authenticated live tool calls are measured');
+  assert.equal(measurements.length, 10, 'only successful authenticated live tool calls are measured');
   assert(measurements.every(item => item.method === 'POST' && item.key === 'smoke-key' && item.body === ''));
   assert(!requests.includes('/api/v1/account/measurement/mcp-tool-success?'));
 
@@ -173,6 +190,10 @@ try {
     const mockPriced = payload(await mockClient.callTool({ name: 'price_picks',
       arguments: { asOf: 'close', picks: [{ eventId, stat: 'PTS', line: 25.5, side: 'OVER' }] } }));
     assert.equal(mockPriced._mock, true);
+    const mockBest = payload(await mockClient.callTool({ name: 'best_slips',
+      arguments: { app: 'prizepicks', legs: 2, promos: [{ kind: 'PROFIT_BOOST', boostPct: 50 }] } }));
+    assert.equal(mockBest._mock, true);
+    assert.equal(mockBest.slips[0].valuePerDollar, 0.1556);
     for (const name of ['status', 'list_sportsbooks', 'list_markets']) {
       const response = payload(await mockClient.callTool({ name, arguments: {} }));
       for (const row of response.data) {
@@ -201,7 +222,7 @@ try {
     ]);
     const keylessResult = payload(await keylessClient.callTool({ name: 'get_odds', arguments: { scope: 'season' } }));
     assert.equal(keylessResult.success, true);
-    assert.equal(measurements.length, 9, 'keyless live calls are never measured');
+    assert.equal(measurements.length, 10, 'keyless live calls are never measured');
   } finally {
     await keylessClient.close();
     await keylessServer.close();
@@ -218,7 +239,7 @@ try {
     const hostilePath = join(work, "snapshot'; touch command-was-injected; #.json.gz");
     const remoteResult = payload(await remoteClient.callTool({ name: 'download_snapshot',
       arguments: { save_path: hostilePath, include_history: true } }));
-    assert.equal(measurements.length, 10,
+    assert.equal(measurements.length, 11,
       'a hosted snapshot command counts as a successful authenticated tool result');
     const run = key => execFileAsync('sh', ['-c', remoteResult.save_command],
       { cwd: work, env: { ...process.env, SPORTWIZZARD_API_KEY: key } });
