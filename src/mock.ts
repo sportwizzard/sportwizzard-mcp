@@ -385,6 +385,7 @@ const MOCK: Record<string, unknown> = {
     gameType: "Standard",
     legs: 2,
     sameGamePolicy: "excluded_no_correlation_model",
+    slipRules: { minTeams: 2, maxPromosPerSlip: 1, minLegs: 2, maxLegs: 6 },
     unknownRules: ["same-game correlation is not modeled; same-game pairs are excluded"],
     availableOffers: [],
     truncated: false,
