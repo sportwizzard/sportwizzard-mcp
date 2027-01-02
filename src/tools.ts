@@ -340,7 +340,7 @@ export const TOOLS: ToolDef[] = [
               maxBonus: { type: "number", description: "Optional max extra bonus winnings in dollars." },
               optInRequired: { type: "boolean", description: "Whether the promo requires opt-in in the app." },
               normalLine: { type: "number", description: "Optional original pre-discount line." },
-              fairProbability: { type: "number", description: "Optional caller-supplied hit chance percentage (0..100) for a promo leg." },
+              fairProbability: { type: "number", description: "Optional caller-supplied hit chance fraction in (0, 1] for a DISCOUNT leg when no book prices it." },
               guaranteedWin: { type: "boolean", description: "For FREE_PICK: true when the app guarantees a hit." },
               target: {
                 type: "object",
